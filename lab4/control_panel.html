@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Microservice Admin Panel</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #f4f7f6; padding: 20px; }
+        .config-bar { background: #333; color: white; padding: 15px; border-radius: 8px; margin-bottom: 20px; display: flex; gap: 10px; align-items: center; }
+        input, select { padding: 8px; border-radius: 4px; border: 1px solid #ccc; }
+        .card { background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); margin-bottom: 20px; }
+        .item { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #eee; padding: 10px 0; }
+        button { padding: 6px 12px; cursor: pointer; border-radius: 4px; border: none; }
+        .btn-update { background: #007bff; color: white; }
+        .btn-delete { background: #dc3545; color: white; }
+        .btn-add { background: #28a745; color: white; width: 100%; margin-top: 10px; }
+    </style>
+</head>
+<body>
+
+    <div class="config-bar">
+        <strong>Service Configuration:</strong>
+        <label>IP: <input type="text" id="ip" value="127.0.0.1"></label>
+        <label>Port: <input type="number" id="port" value="8000"></label>
+        <label>Path: <input type="text" id="endpoint" value="books"></label>
+        <button onclick="loadData()" style="background: #ffc107;">Connect & Load</button>
+    </div>
+
+    <div class="card">
+        <h3>Current Data at <span id="current-url">...</span></h3>
+        <div id="data-display">Connect to a port to see data.</div>
+    </div>
+
+    <div class="card">
+        <h3>Add New Entry</h3>
+        <textarea id="json-input" style="width: 100%; height: 80px;" placeholder='{"id": "3", "title": "Example", "author": "Name", "price": 100}'></textarea>
+        <button class="btn-add" onclick="addItem()">POST Data</button>
+    </div>
+
+    <script>
+        function getBaseUrl() {
+            const ip = document.getElementById('ip').value;
+            const port = document.getElementById('port').value;
+            const endpoint = document.getElementById('endpoint').value;
+            return `http://${ip}:${port}/${endpoint}`;
+        }
+
+        async function loadData() {
+            const url = getBaseUrl();
+            document.getElementById('current-url').innerText = url;
+            try {
+                const response = await fetch(url);
+                const data = await response.json();
+                renderData(data);
+            } catch (err) {
+                document.getElementById('data-display').innerHTML = `<b style="color:red">Error: Could not connect to Port ${document.getElementById('port').value}. Ensure the Django server is running.</b>`;
+            }
+        }
+
+        function renderData(data) {
+            const display = document.getElementById('data-display');
+            display.innerHTML = '';
+            
+            // Handle both lists (books) and single objects (orders)
+            const items = Array.isArray(data) ? data : [data];
+            
+            items.forEach(item => {
+                const id = item.id || item.orderId;
+                display.innerHTML += `
+                    <div class="item">
+                        <span>${JSON.stringify(item)}</span>
+                        <div>
+                            <button class="btn-update" onclick="updateItem('${id}')">Edit</button>
+                            <button class="btn-delete" onclick="deleteItem('${id}')">Delete</button>
+                        </div>
+                    </div>`;
+            });
+        }
+
+        async function addItem() {
+            const body = document.getElementById('json-input').value;
+            await fetch(getBaseUrl(), {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: body
+            });
+            loadData();
+        }
+
+        async function updateItem(id) {
+            const newVal = prompt("Enter updated JSON (e.g. {'price': 500}):");
+            if (newVal) {
+                await fetch(`${getBaseUrl()}/${id}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: newVal
+                });
+                loadData();
+            }
+        }
+
+        async function deleteItem(id) {
+            if (confirm("Delete this item?")) {
+                await fetch(`${getBaseUrl()}/${id}`, { method: 'DELETE' });
+                loadData();
+            }
+        }
+    </script>
+</body>
+</html>
